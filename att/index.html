@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduTrack — Teacher Attendance System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">ET</div>
+    <div>
+      <div class="logo-text">EduTrack</div>
+      <div class="logo-sub">Attendance System</div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a class="nav-item active" onclick="showPage('dashboard', this)">
+      <span class="nav-icon">◈</span> Dashboard
+    </a>
+    <a class="nav-item" onclick="showPage('scanner', this)">
+      <span class="nav-icon">⊙</span> Face Scanner
+    </a>
+    <a class="nav-item" onclick="showPage('teachers', this)">
+      <span class="nav-icon">◉</span> Teachers
+    </a>
+    <a class="nav-item" onclick="showPage('reports', this)">
+      <span class="nav-icon">◫</span> Reports
+    </a>
+    <a class="nav-item" onclick="showPage('register', this)">
+      <span class="nav-icon">⊕</span> Register
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="date-badge" id="liveClock"></div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════ -->
+<main class="main">
+
+  <!-- ── PAGE: DASHBOARD ─────────────────── -->
+  <section id="page-dashboard" class="page active">
+    <header class="page-header">
+      <div>
+        <h1>Dashboard</h1>
+        <p class="subtitle" id="todayDate"></p>
+      </div>
+      <div class="header-actions">
+        <select id="dashMonth" class="month-picker" onchange="loadDashboard()"></select>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpiGrid">
+      <!-- filled by JS -->
+    </div>
+
+    <!-- Today + Chart -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">Today's Attendance</div>
+        <div id="todayList" class="today-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">Monthly Overview</div>
+        <div id="monthChart" class="bar-chart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PAGE: FACE SCANNER ──────────────── -->
+  <section id="page-scanner" class="page">
+    <header class="page-header">
+      <div>
+        <h1>Face Scanner</h1>
+        <p class="subtitle">Scan face to mark check-in / check-out</p>
+      </div>
+    </header>
+
+    <div class="scanner-layout">
+
+      <!-- Camera -->
+      <div class="card scanner-card">
+        <div class="cam-frame">
+          <video id="video" autoplay playsinline></video>
+          <canvas id="canvas" style="display:none"></canvas>
+
+          <!-- Animated overlay -->
+          <div class="scan-overlay" id="scanOverlay">
+            <div class="scan-box">
+              <div class="corner tl"></div>
+              <div class="corner tr"></div>
+              <div class="corner bl"></div>
+              <div class="corner br"></div>
+              <div class="scan-line"></div>
+            </div>
+            <div class="scan-status" id="scanStatus">Position face in frame</div>
+          </div>
+
+          <div class="cam-placeholder" id="camPlaceholder">
+            <div class="cam-icon">⊙</div>
+            <p>Camera inactive</p>
+          </div>
+        </div>
+
+        <!-- Camera controls -->
+        <div class="scanner-controls">
+          <button class="btn btn-primary" onclick="startCamera()">▶ Start Camera</button>
+          <button class="btn btn-green"   onclick="captureAndScan()" id="scanBtn" disabled>⊙ Scan Face</button>
+          <button class="btn btn-ghost"   onclick="stopCamera()">■ Stop</button>
+        </div>
+
+        <!-- Demo Mode -->
+        <div class="demo-section">
+          <div class="demo-label">— Demo Mode (no camera needed) —</div>
+          <select id="demoTeacher" class="select-field">
+            <option value="">Select a teacher to simulate scan…</option>
+          </select>
+          <button class="btn btn-blue" onclick="demoScan()">⊙ Demo Scan</button>
+        </div>
+      </div>
+
+      <!-- Result Panel -->
+      <div class="card">
+        <div class="card-header">Scan Result</div>
+        <div id="scanResult" class="scan-result-area">
+          <div class="result-empty">
+            <div class="result-icon">⊙</div>
+            <div>Awaiting scan…</div>
+          </div>
+        </div>
+
+        <div class="card-header" style="margin-top:1.5rem">Today's Scans</div>
+        <div id="todayScanList" class="today-scan-list"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── PAGE: TEACHERS ──────────────────── -->
+  <section id="page-teachers" class="page">
+    <header class="page-header">
+      <div>
+        <h1>Teachers</h1>
+        <p class="subtitle">Monthly attendance summary per teacher</p>
+      </div>
+      <div class="header-actions">
+        <select id="teacherMonth" class="month-picker" onchange="loadTeacherStats()"></select>
+      </div>
+    </header>
+    <div id="teacherGrid" class="teacher-grid"></div>
+  </section>
+
+  <!-- ── PAGE: REPORTS ───────────────────── -->
+  <section id="page-reports" class="page">
+    <header class="page-header">
+      <div>
+        <h1>Reports</h1>
+        <p class="subtitle">Full attendance log with working days and leaves</p>
+      </div>
+      <div class="header-actions">
+        <select id="reportTeacher" class="select-field" onchange="loadReport()" style="min-width:180px"></select>
+        <select id="reportMonth"   class="month-picker" onchange="loadReport()"></select>
+      </div>
+    </header>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Teacher</th>
+              <th>Department</th>
+              <th>Check In</th>
+              <th>Check Out</th>
+              <th>Duration</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PAGE: REGISTER ──────────────────── -->
+  <section id="page-register" class="page">
+    <header class="page-header">
+      <div>
+        <h1>Register Teacher</h1>
+        <p class="subtitle">Add new staff and enroll their face</p>
+      </div>
+    </header>
+
+    <div class="grid-2">
+
+      <!-- Teacher Form -->
+      <div class="card">
+        <div class="card-header">Teacher Information</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Full Name <span style="color:var(--accent)">*</span></label>
+            <input type="text"  id="regName"  class="input-field" placeholder="Dr. Anitha Rajan" />
+          </div>
+          <div class="form-group">
+            <label>Employee ID <span style="color:var(--accent)">*</span></label>
+            <input type="text"  id="regEmpId" class="input-field" placeholder="TCH006" />
+          </div>
+          <div class="form-group">
+            <label>Department <span style="color:var(--accent)">*</span></label>
+            <select id="regDept" class="select-field">
+              <option value="">— Select Department —</option>
+              <option>Mathematics</option>
+              <option>Physics</option>
+              <option>Chemistry</option>
+              <option>Biology</option>
+              <option>English</option>
+              <option>History</option>
+              <option>Computer Science</option>
+              <option>Physical Education</option>
+              <option>Tamil</option>
+              <option>Commerce</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="regEmail" class="input-field" placeholder="teacher@school.edu" />
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel"   id="regPhone" class="input-field" placeholder="+91-9876543210" />
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="registerTeacher()">⊕ Register Teacher</button>
+        <div id="regMsg" class="msg-box" style="display:none"></div>
+      </div>
+
+      <!-- Face Enrollment -->
+      <div class="card">
+        <div class="card-header">Face Enrollment</div>
+        <div class="form-group" style="margin-bottom:14px">
+          <label>Select Teacher</label>
+          <select id="enrollTeacher" class="select-field"></select>
+        </div>
+        <div class="enroll-cam">
+          <video id="enrollVideo" autoplay playsinline></video>
+          <canvas id="enrollCanvas" style="display:none"></canvas>
+          <div class="enroll-placeholder" id="enrollPlaceholder">
+            <div class="cam-icon">◉</div>
+            <p>Camera off</p>
+          </div>
+        </div>
+        <div class="scanner-controls">
+          <button class="btn btn-primary" onclick="startEnrollCamera()">▶ Start Camera</button>
+          <button class="btn btn-green"   onclick="captureEnrollFace()" id="enrollBtn" disabled>◉ Capture Face</button>
+        </div>
+        <div id="enrollMsg" class="msg-box" style="display:none"></div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- Toast notification -->
+<div id="toast" class="toast"></div>
+
+<!-- ═══════════════════════════════════════
+     JAVASCRIPT (app.js linked externally)
+     — defined inline here for single-page
+       convenience; move to app.js if preferred
+════════════════════════════════════════ -->
+<script>
+/* ─── CONFIG ─────────────────────────────────── */
+const API = 'http://localhost:8080';   // Java backend
+
+/* ─── UTILITIES ──────────────────────────────── */
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type + ' show';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function initials(name) {
+  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+function fmtTime(str) {
+  if (!str) return '—';
+  const d = new Date(str.replace(' ', 'T'));
+  return isNaN(d) ? str : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtDuration(ci, co) {
+  if (!ci || !co) return '—';
+  const diff = (new Date(co.replace(' ', 'T')) - new Date(ci.replace(' ', 'T'))) / 60000;
+  if (isNaN(diff) || diff < 0) return '—';
+  return `${Math.floor(diff / 60)}h ${Math.floor(diff % 60)}m`;
+}
+
+function monthOptions() {
+  const now = new Date(), months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ val: d.toISOString().slice(0, 7), label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) });
+  }
+  return months;
+}
+
+function populateMonthPicker(id) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  sel.innerHTML = monthOptions().map(o => `<option value="${o.val}">${o.label}</option>`).join('');
+  sel.value = new Date().toISOString().slice(0, 7);
+}
+
+async function fetchJSON(url) {
+  const r = await fetch(API + url);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function postJSON(url, body) {
+  const r = await fetch(API + url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  return r.json();
+}
+
+/* ─── NAVIGATION ─────────────────────────────── */
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+  const loaders = { dashboard: loadDashboard, scanner: loadScannerPage, teachers: loadTeacherStats, reports: initReports };
+  if (loaders[name]) loaders[name]();
+}
+
+/* ─── CLOCK ──────────────────────────────────── */
+function updateClock() {
+  const el = document.getElementById('liveClock');
+  if (el) el.textContent = new Date().toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/* ─── DASHBOARD ──────────────────────────────── */
+async function loadDashboard() {
+  const month = document.getElementById('dashMonth')?.value || new Date().toISOString().slice(0, 7);
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  try {
+    const [stats, today] = await Promise.all([fetchJSON('/api/stats?month=' + month), fetchJSON('/api/today')]);
+    renderKPIs(stats, today);
+    renderTodayList(today.records || []);
+    renderBarChart(stats.teachers || []);
+  } catch (e) { console.error('Dashboard:', e); }
+}
+
+function renderKPIs(stats, today) {
+  const ts = stats.teachers || [];
+  const totalLeaves = ts.reduce((s, t) => s + (t.leaves_taken || 0), 0);
+  const avgPct = ts.length ? (ts.reduce((s, t) => s + (t.attendance_pct || 0), 0) / ts.length).toFixed(1) : 0;
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card amber">
+      <div class="kpi-label">Working Days</div>
+      <div class="kpi-value">${stats.working_days ?? '—'}</div>
+      <div class="kpi-sub">This month</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Present Today</div>
+      <div class="kpi-value">${today.present ?? '—'}</div>
+      <div class="kpi-sub">of ${today.total_teachers ?? '—'} teachers</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Leaves Taken</div>
+      <div class="kpi-value">${totalLeaves}</div>
+      <div class="kpi-sub">Total this month</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Avg Attendance</div>
+      <div class="kpi-value">${avgPct}%</div>
+      <div class="kpi-sub">All teachers</div>
+    </div>`;
+}
+
+function renderTodayList(records) {
+  const el = document.getElementById('todayList');
+  if (!records.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📋</div><div class="empty-state-text">No records for today yet</div></div>';
+    return;
+  }
+  el.innerHTML = records.map(r => `
+    <div class="today-item">
+      <div class="today-avatar">${initials(r.name)}</div>
+      <div>
+        <div class="today-name">${r.name}</div>
+        <div class="today-dept">${r.department}</div>
+      </div>
+      <div class="today-time">${fmtTime(r.check_in)}</div>
+      <span class="status-pill pill-${r.status}">${r.status}</span>
+    </div>`).join('');
+}
+
+function renderBarChart(teachers) {
+  const el = document.getElementById('monthChart');
+  if (!teachers.length) { el.innerHTML = ''; return; }
+  el.innerHTML = teachers.map(t => {
+    const h = Math.max(4, ((t.attendance_pct || 0) / 100) * 150);
+    return `
+      <div class="bar-wrap">
+        <div class="bar-fill" style="height:${h}px" data-tip="${t.attendance_pct}% present"></div>
+        <div class="bar-label">${initials(t.name)}</div>
+      </div>`;
+  }).join('');
+}
+
+/* ─── SCANNER ────────────────────────────────── */
+let videoStream = null;
+
+async function loadScannerPage() {
+  await refreshScanToday();
+  const teachers = await fetchJSON('/api/teachers');
+  const sel = document.getElementById('demoTeacher');
+  sel.innerHTML = '<option value="">Select teacher for demo…</option>' +
+    teachers.map(t => `<option value="${t.id}">${t.name} (${t.employee_id})</option>`).join('');
+}
+
+async function startCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const v = document.getElementById('video');
+    v.srcObject = videoStream;
+    v.style.display = 'block';
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('scanOverlay').style.display = 'flex';
+    document.getElementById('scanBtn').disabled = false;
+    toast('Camera started', 'success');
+  } catch (e) {
+    toast('Camera denied — use Demo Mode below', 'error');
+  }
+}
+
+function stopCamera() {
+  if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+  const v = document.getElementById('video');
+  v.style.display = 'none';
+  v.srcObject = null;
+  document.getElementById('camPlaceholder').style.display = 'flex';
+  document.getElementById('scanOverlay').style.display = 'none';
+  document.getElementById('scanBtn').disabled = true;
+}
+
+async function captureAndScan() {
+  const v = document.getElementById('video'), c = document.getElementById('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  document.getElementById('scanStatus').textContent = 'Processing…';
+  try { handleScanResult(await postJSON('/api/scan-face', { image: c.toDataURL('image/jpeg', .85) })); }
+  catch (e) { showScanError('Scan failed. Try Demo Mode.'); }
+}
+
+async function demoScan() {
+  const tid = document.getElementById('demoTeacher').value;
+  if (!tid) { toast('Please select a teacher', 'error'); return; }
+  handleScanResult(await postJSON('/api/scan-face', { demo_teacher_id: parseInt(tid) }));
+}
+
+function handleScanResult(res) {
+  if (!res.success) { showScanError(res.error || 'Unknown error'); return; }
+  const a = res.action, t = res.teacher;
+  const emoji  = a === 'checkin' ? '✅' : a === 'checkout' ? '🚪' : 'ℹ️';
+  const label  = a === 'checkin' ? 'Check-In Recorded' : a === 'checkout' ? 'Check-Out Recorded' : 'Already Marked Today';
+  const color  = a === 'checkin' ? 'var(--green)' : a === 'checkout' ? 'var(--blue)' : 'var(--accent)';
+  document.getElementById('scanResult').innerHTML = `
+    <div class="result-success">
+      <div class="result-big-icon">${emoji}</div>
+      <div class="result-name">${t.name}</div>
+      <div class="result-dept">${t.department} &nbsp;·&nbsp; ${t.employee_id}</div>
+      <div class="result-action" style="color:${color}">${label}</div>
+      <div class="result-time"  style="color:${color}">${fmtTime(res.time)}</div>
+    </div>`;
+  toast(res.message, 'success');
+  refreshScanToday();
+}
+
+function showScanError(msg) {
+  document.getElementById('scanResult').innerHTML = `
+    <div class="result-error">
+      <div class="result-big-icon">❌</div>
+      <div class="result-time">${msg}</div>
+    </div>`;
+  toast(msg, 'error');
+}
+
+async function refreshScanToday() {
+  const data = await fetchJSON('/api/today');
+  const el = document.getElementById('todayScanList');
+  if (!data.records?.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-state-text">No scans recorded today yet</div></div>';
+    return;
+  }
+  el.innerHTML = data.records.map(r => `
+    <div class="scan-entry">
+      <div>
+        <div class="scan-entry-name">${r.name}</div>
+        <div class="scan-entry-times">${r.department}</div>
+      </div>
+      <div style="text-align:right">
+        <span class="status-pill pill-${r.status}">${r.status}</span>
+        <div class="scan-entry-times">In: ${fmtTime(r.check_in)} &nbsp;·&nbsp; Out: ${fmtTime(r.check_out)}</div>
+      </div>
+    </div>`).join('');
+}
+
+/* ─── TEACHERS PAGE ──────────────────────────── */
+async function loadTeacherStats() {
+  const month = document.getElementById('teacherMonth')?.value || new Date().toISOString().slice(0, 7);
+  const data  = await fetchJSON('/api/stats?month=' + month);
+  document.getElementById('teacherGrid').innerHTML = (data.teachers || []).map(t => {
+    const pct      = t.attendance_pct || 0;
+    const leaveW   = Math.min(100, ((t.leaves_taken || 0) / (t.working_days || 1)) * 100).toFixed(0);
+    return `
+      <div class="teacher-card">
+        <div class="tc-top">
+          <div class="tc-avatar">${initials(t.name)}</div>
+          <div>
+            <div class="tc-name">${t.name}</div>
+            <div class="tc-dept">${t.department}</div>
+            <div class="tc-id">${t.employee_id}</div>
+          </div>
+        </div>
+        <div class="tc-stats">
+          <div class="tc-stat">
+            <div class="tc-stat-val present">${t.present_days}</div>
+            <div class="tc-stat-label">Present</div>
+          </div>
+          <div class="tc-stat">
+            <div class="tc-stat-val absent">${t.absent_days}</div>
+            <div class="tc-stat-label">Absent</div>
+          </div>
+          <div class="tc-stat">
+            <div class="tc-stat-val pct">${pct}%</div>
+            <div class="tc-stat-label">Rate</div>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:5px">
+            <span style="font-family:var(--fd);font-weight:700;text-transform:uppercase;letter-spacing:.5px">Attendance</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="tc-leaves-bar">
+          <strong>${t.leaves_taken}</strong> leaves &nbsp;·&nbsp; ${t.working_days} working days
+          <div class="progress-bar" style="max-width:80px">
+            <div class="progress-fill leaves" style="width:${leaveW}%"></div>
+          </div>
+        </div>
+      </div>`;
+  }).join('') || '<div class="empty-state"><div class="empty-state-icon">👩‍🏫</div><div class="empty-state-text">No teacher data available</div></div>';
+}
+
+/* ─── REPORTS PAGE ───────────────────────────── */
+async function initReports() {
+  const teachers = await fetchJSON('/api/teachers');
+  const sel = document.getElementById('reportTeacher');
+  sel.innerHTML = '<option value="">All Teachers</option>' +
+    teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  loadReport();
+}
+
+async function loadReport() {
+  const tid   = document.getElementById('reportTeacher')?.value || '';
+  const month = document.getElementById('reportMonth')?.value   || new Date().toISOString().slice(0, 7);
+  const rows  = await fetchJSON(`/api/attendance?month=${month}${tid ? '&teacher_id=' + tid : ''}`);
+  document.getElementById('reportBody').innerHTML = rows.map(r => `
+    <tr>
+      <td class="date-cell">${r.date}</td>
+      <td>${r.name}</td>
+      <td>${r.department}</td>
+      <td>${fmtTime(r.check_in)}</td>
+      <td>${fmtTime(r.check_out)}</td>
+      <td>${fmtDuration(r.check_in, r.check_out)}</td>
+      <td><span class="status-pill pill-${r.status}">${r.status}</span></td>
+    </tr>`).join('') || `
+    <tr>
+      <td colspan="7" style="text-align:center;color:var(--text3);padding:32px">
+        No records found for this period
+      </td>
+    </tr>`;
+}
+
+/* ─── REGISTER PAGE ──────────────────────────── */
+async function registerTeacher() {
+  const body = {
+    name:        document.getElementById('regName').value.trim(),
+    employee_id: document.getElementById('regEmpId').value.trim(),
+    department:  document.getElementById('regDept').value,
+    email:       document.getElementById('regEmail').value.trim(),
+    phone:       document.getElementById('regPhone').value.trim(),
+  };
+  if (!body.name || !body.employee_id || !body.department) {
+    showMsg('regMsg', 'Please fill in all required fields (*)', 'error'); return;
+  }
+  const res = await postJSON('/api/teachers', body);
+  if (res.success) {
+    showMsg('regMsg', '✅ ' + body.name + ' registered successfully!', 'success');
+    toast('Teacher registered!', 'success');
+    ['regName', 'regEmpId', 'regEmail', 'regPhone'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('regDept').value = '';
+    refreshEnrollDropdown();
+  } else {
+    showMsg('regMsg', res.error || 'Registration failed', 'error');
+  }
+}
+
+function showMsg(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'msg-box ' + type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4500);
+}
+
+/* ─── FACE ENROLLMENT ────────────────────────── */
+let enrollStream = null;
+
+async function refreshEnrollDropdown() {
+  const teachers = await fetchJSON('/api/teachers');
+  const sel = document.getElementById('enrollTeacher');
+  sel.innerHTML = '<option value="">— Select teacher —</option>' +
+    teachers.map(t => `<option value="${t.id}">${t.name} (${t.employee_id})</option>`).join('');
+}
+
+async function startEnrollCamera() {
+  try {
+    enrollStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const v = document.getElementById('enrollVideo');
+    v.srcObject = enrollStream;
+    v.style.display = 'block';
+    document.getElementById('enrollPlaceholder').style.display = 'none';
+    document.getElementById('enrollBtn').disabled = false;
+    toast('Enrollment camera started', 'success');
+  } catch (e) {
+    toast('Camera denied', 'error');
+  }
+}
+
+async function captureEnrollFace() {
+  const tid = document.getElementById('enrollTeacher').value;
+  if (!tid) { toast('Select a teacher first', 'error'); return; }
+  const v = document.getElementById('enrollVideo'), c = document.getElementById('enrollCanvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  const res = await postJSON('/api/register-face', { teacher_id: parseInt(tid), image: c.toDataURL('image/jpeg', .85) });
+  showMsg('enrollMsg', res.success ? '✅ ' + res.message : '❌ ' + res.error, res.success ? 'success' : 'error');
+  if (res.success) toast('Face enrolled successfully!', 'success');
+}
+
+/* ─── INIT ───────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  ['dashMonth', 'teacherMonth', 'reportMonth'].forEach(populateMonthPicker);
+  updateClock();
+  setInterval(updateClock, 30000);
+  loadDashboard();
+  refreshEnrollDropdown();
+});
+</script>
+
+</body>
+</html>
